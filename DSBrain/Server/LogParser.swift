@@ -227,6 +227,7 @@ enum SSDStreamingCacheUpdate: Equatable {
 final class LogParser {
     private let prefillChunkRegex: NSRegularExpression
     private let decodeChunkRegex: NSRegularExpression
+    private let averageSpeedRegex: NSRegularExpression
     private let prefillPercentRegex: NSRegularExpression
     private let ssdBudgetRegex: NSRegularExpression
     private let ssdLiveRegex: NSRegularExpression
@@ -243,6 +244,11 @@ final class LogParser {
         )
         decodeChunkRegex = try! NSRegularExpression(
             pattern: #"decoding chunk=([\d.]+) t/s"#,
+            options: [.caseInsensitive]
+        )
+        // Cumulative avg for the active phase (tokens/elapsed), not a rolling window.
+        averageSpeedRegex = try! NSRegularExpression(
+            pattern: #"\bavg=([\d.]+) t/s"#,
             options: [.caseInsensitive]
         )
         prefillPercentRegex = try! NSRegularExpression(
@@ -294,6 +300,13 @@ final class LogParser {
         }
 
         return samples
+    }
+
+    /// Phase-cumulative average from `avg=… t/s` (diverges from instantaneous `chunk=` over time).
+    func extractAverageTokenSpeed(from line: String) -> Double? {
+        let nsLine = line as NSString
+        let full = NSRange(location: 0, length: nsLine.length)
+        return firstCapture(averageSpeedRegex, in: line, range: full)
     }
 
     func extractPrefillProgress(from line: String) -> PrefillProgress? {

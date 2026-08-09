@@ -9,9 +9,14 @@ final class ServerManager: ObservableObject {
     @Published private(set) var isAdopted = false
     @Published private(set) var prefillTokensPerSecond: Double?
     @Published private(set) var genTokensPerSecond: Double?
+    /// Sticky phase-cumulative average from ds4-server `avg=… t/s` log field.
+    @Published private(set) var avgTokensPerSecond: Double?
     @Published private(set) var prefillPercent: Double?
     @Published private(set) var gpuUtilization: Double?
     @Published private(set) var gpuMemoryFraction: Double?
+    /// GPU-mapped alloc bytes (`Alloc system memory`); pairs with `gpuMemoryTotalBytes`.
+    @Published private(set) var gpuMemoryUsedBytes: UInt64?
+    @Published private(set) var gpuMemoryTotalBytes: UInt64?
     /// Host memory pressure (Activity Monitor bands); drives tray MEM bar color.
     @Published private(set) var systemMemoryPressure: SystemMemorySampler.Pressure?
     @Published private(set) var recentLogs: [String] = []
@@ -175,12 +180,16 @@ final class ServerManager: ObservableObject {
             if let snap = GPUMetricsSampler.sample() {
                 gpuUtilization = snap.utilization
                 gpuMemoryFraction = snap.memoryFraction
+                gpuMemoryUsedBytes = snap.memoryUsedBytes
+                gpuMemoryTotalBytes = snap.memoryTotalBytes
             }
             systemMemoryPressure = SystemMemorySampler.currentPressure()
             evaluateMemoryWatchdog()
         } else {
             gpuUtilization = nil
             gpuMemoryFraction = nil
+            gpuMemoryUsedBytes = nil
+            gpuMemoryTotalBytes = nil
             systemMemoryPressure = nil
         }
     }
@@ -392,9 +401,12 @@ final class ServerManager: ObservableObject {
         isRunning = false
         prefillTokensPerSecond = nil
         genTokensPerSecond = nil
+        avgTokensPerSecond = nil
         prefillPercent = nil
         gpuUtilization = nil
         gpuMemoryFraction = nil
+        gpuMemoryUsedBytes = nil
+        gpuMemoryTotalBytes = nil
         systemMemoryPressure = nil
         startTime = nil
         isLoadingModel = false
@@ -409,6 +421,7 @@ final class ServerManager: ObservableObject {
     private func resetSpeedWindows() {
         prefillWindow.reset()
         genWindow.reset()
+        avgTokensPerSecond = nil
     }
 
     private func publishSpeedWindows() {
@@ -441,6 +454,9 @@ final class ServerManager: ObservableObject {
             case .generation:
                 genWindow.record(sample.value)
             }
+        }
+        if let avg = logParser.extractAverageTokenSpeed(from: line) {
+            avgTokensPerSecond = avg
         }
         publishSpeedWindows()
 

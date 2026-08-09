@@ -11,6 +11,7 @@ final class LogParserTests: XCTestCase {
         XCTAssertEqual(speeds.count, 1)
         XCTAssertEqual(speeds[0].kind, .prefill)
         XCTAssertEqual(speeds[0].value, 209.31, accuracy: 0.001)
+        XCTAssertEqual(parser.extractAverageTokenSpeed(from: line) ?? -1, 209.31, accuracy: 0.001)
 
         let progress = try XCTUnwrap(parser.extractPrefillProgress(from: line))
         XCTAssertEqual(progress.current, 4096)
@@ -19,11 +20,17 @@ final class LogParserTests: XCTestCase {
     }
 
     func testDecodeSpeed() {
-        let line = "ds4-server: decoding chunk=8.42 t/s"
+        let line = "ds4-server: decoding chunk=8.42 t/s avg=7.10 t/s 5.000s"
         let speeds = parser.extractTokenSpeeds(from: line)
         XCTAssertEqual(speeds.count, 1)
         XCTAssertEqual(speeds[0].kind, .generation)
         XCTAssertEqual(speeds[0].value, 8.42, accuracy: 0.001)
+        XCTAssertEqual(parser.extractAverageTokenSpeed(from: line) ?? -1, 7.10, accuracy: 0.001)
+    }
+
+    func testAverageSpeedAbsentWithoutAvgField() {
+        let line = "ds4-server: decoding chunk=8.42 t/s"
+        XCTAssertNil(parser.extractAverageTokenSpeed(from: line))
     }
 
     func testSSDStreamingBudgetLine() throws {

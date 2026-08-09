@@ -65,7 +65,9 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
    When fan monitoring is enabled and `smc-helper` is not setuid-root,
    the collapsed header shows a short **Authorize** link (same flow as Preferences).
 4. **Activity** (accordion, default expanded) — prefill % progress bar, context fill,
-   SSD/KV cache lines, P/T speed chips, Last error.
+   GPU utilization + Memory (GPU-mapped / DRAM, pressure-tinted) bars,
+   SSD/KV cache lines, P/T/~3s rolling chips plus **Avg** from log `avg=… t/s`
+   (phase-cumulative), Last error.
 5. **Server Log** (accordion, starts collapsed) — last N lines, selectable
    monospace text, sticky auto-scroll.
 6. **Actions** — Start · Restart · Quit.
@@ -97,7 +99,8 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
 ### Metrics
 
 - Prefill / generation speeds from ds4-server logs (`LogParser`):
-  `prefill chunk … chunk=N t/s` → P; `decoding chunk=N t/s` → T.
+  `prefill chunk … chunk=N t/s` → P; `decoding chunk=N t/s` → T;
+  `avg=N t/s` → Activity **Avg** (phase-cumulative, not the ~3s rolling window).
 - Prefill progress % from `prefill chunk X/Y (Z%)` lines; sticky until
   `prompt done` / decode / stop (not cleared between slow chunk logs).
 - SSD streaming expert-cache size from startup

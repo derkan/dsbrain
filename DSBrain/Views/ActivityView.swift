@@ -27,6 +27,8 @@ struct ActivityView: View {
                 } else {
                     prefillProgressSection
                     ctxFillSection
+                    gpuUsageSection
+                    memoryUsageSection
                     ssdCacheSection
                     kvCacheSection
                     speedChips
@@ -81,6 +83,77 @@ struct ActivityView: View {
     }
 
     @ViewBuilder
+    private var gpuUsageSection: some View {
+        if let util = serverManager.gpuUtilization {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("GPU")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text("\(Int((util * 100).rounded()))%")
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                ProgressView(value: util)
+                    .progressViewStyle(.linear)
+                    .tint(Color.accentColor)
+            }
+            .help("Apple GPU device utilization (AGXAccelerator)")
+        }
+    }
+
+    @ViewBuilder
+    private var memoryUsageSection: some View {
+        if let fraction = serverManager.gpuMemoryFraction {
+            let used = serverManager.gpuMemoryUsedBytes
+            let total = serverManager.gpuMemoryTotalBytes
+            let label: String = {
+                let pct = Int((fraction * 100).rounded())
+                if let used, let total, total > 0 {
+                    return "\(formatGiB(used)) / \(formatGiB(total)) · \(pct)%"
+                }
+                return "\(pct)%"
+            }()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Memory")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text(label)
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                ProgressView(value: fraction)
+                    .progressViewStyle(.linear)
+                    .tint(memoryPressureTint(serverManager.systemMemoryPressure))
+            }
+            .help("GPU-mapped memory / physical DRAM (tray MEM); bar color = host memory pressure")
+        }
+    }
+
+    private func formatGiB(_ bytes: UInt64) -> String {
+        let gib = Double(bytes) / (1024.0 * 1024.0 * 1024.0)
+        if gib >= 10 || abs(gib - gib.rounded()) < 0.05 {
+            return String(format: "%.0f GiB", gib.rounded())
+        }
+        return String(format: "%.1f GiB", gib)
+    }
+
+    /// Activity Monitor memory-pressure palette (green / yellow / red).
+    private func memoryPressureTint(_ pressure: SystemMemorySampler.Pressure?) -> Color {
+        switch pressure {
+        case .warning:
+            return Color(nsColor: .systemYellow)
+        case .critical:
+            return Color(nsColor: .systemRed)
+        case .normal, .none:
+            return Color(nsColor: .systemGreen)
+        }
+    }
+
+    @ViewBuilder
     private var ssdCacheSection: some View {
         if let cache = serverManager.ssdStreamingCache {
             Text(cache.summaryLine)
@@ -121,6 +194,12 @@ struct ActivityView: View {
                 value: serverManager.genTokensPerSecond,
                 tint: .orange
             )
+            speedChip(
+                label: "Avg",
+                value: serverManager.avgTokensPerSecond,
+                tint: .teal
+            )
+            .help("Phase-cumulative average from ds4-server avg=… t/s")
             Spacer(minLength: 0)
         }
     }
