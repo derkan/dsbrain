@@ -1,6 +1,6 @@
 # DSBrain
 
-macOS menu bar app that runs and monitors a local [ds4-server](https://github.com/antirez/ds4) (DeepSeek V4 / Flash) process — tray metrics, fan control, and one-click project launches into Pi, [OMP](https://github.com/can1357/oh-my-pi), Codex, or Cursor.
+macOS menu bar app that runs and monitors a local [ds4-server](https://github.com/antirez/ds4) (DeepSeek V4 / Flash) process — tray metrics, fan control, one-click project launches, and the [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) (DSH) coding-agent UI.
 
 ## Screenshots
 
@@ -24,9 +24,15 @@ Compact tray metrics beside the brain icon (GPU/MEM, P/T speeds, context, KV hit
 
 ### Popover
 
-Projects, fans, activity (context / SSD / KV / P·T), server log, and lifecycle actions.
+Projects, fans, activity (context / SSD / KV / P·T), server + DSH logs, Agent split button, and lifecycle actions.
 
 ![Popover](assets/popover.png)
+
+### DSH Agent
+
+Popover **Agent** opens the DSH web UI in an in-app window (persistent `WKWebView` session) or the system browser. URL comes from the `dsh web:` log line, else `--host`/`--port` on the DSH launch command, else `http://127.0.0.1:3080/`.
+
+![DSH Agent](assets/dsh.png)
 
 ### Preferences
 
@@ -48,8 +54,10 @@ Fan monitoring, rules, and command preview:
 - Adopt an already-running `ds4-server` on the configured `--host` / `--port`
   (or via `/tmp/ds4.lock` when the port is not bound yet)
 - Status bar: activity badge, GPU/MEM mini-bars, P/T speeds, context (`C:`), KV prompt-cache hit (`HIT`), fan RPM / GPU temp
-- Popover: Projects, Fans, Activity, Server Log, Agent (Window / Browser), Start / Restart / Quit
-- Projects: pin folders and open with [Pi](https://github.com/badlogic/pi-mono), [OMP](https://github.com/can1357/oh-my-pi) (`omp`), Codex CLI, or Cursor against the local OpenAI-compatible endpoint
+- Popover: Projects, Fans, Activity, Server Log, DSH Log, Agent (Window / Browser), Start / Restart / Quit
+- **DSH:** optional background `npx @deepseek-ai/dsh web`; Agent Window keeps cookies / IndexedDB / last SPA URL across reopen
+- **HIT** tray bar: KV prompt-cache hit (`cached/prompt` on `prompt start`), same accounting as DSH Cache hit %
+- Projects: pin folders and open with [Pi](https://github.com/badlogic/pi-mono), [OMP](https://github.com/can1357/oh-my-pi) (`omp`), Codex CLI, Cursor, or DSH against the local OpenAI-compatible endpoint
 - Preferences for launch command, tray toggles, memory watchdog, fan rules, terminal app
 - Optional host-RAM watchdog that restarts the owned server when usage crosses a threshold
 - Daily rotated logs under `~/Library/Application Support/DSBrain/`
@@ -140,6 +148,12 @@ server:
       --kv-disk-space-mb 8192
       --host 127.0.0.1
       --port 8080
+
+dsh:
+  enabled: false
+  launch_command: |
+    npx @deepseek-ai/dsh web
+  max_lines: 200
 
 max_lines: 20
 auto_start: true
