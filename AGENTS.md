@@ -75,11 +75,11 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
    monospace text, sticky auto-scroll.
 6. **DSH Log** (accordion, starts collapsed) — output of the DSH coding-agent
    web server (`npx @deepseek-ai/dsh web`), last N lines, selectable monospace.
-7. **Actions** — Agent (split: Window / Browser) · Start · Restart · Preferences · Quit.
-   Agent Window embeds the DSH web UI in a persistent `WKWebView` (session
-   cookies / IndexedDB / last SPA URL survive reopen). Browser opens the same
-   URL in the system default browser. URL from the `dsh web:` log line when
-   printed, else DSH `--host`/`--port`, else `http://127.0.0.1:3080/`.
+7. **Actions** — Agent · Start · Restart · Preferences · Quit.
+   Agent opens the DSH web UI in a persistent `WKWebView` (session
+   cookies / IndexedDB / last SPA URL survive reopen). URL from the
+   `dsh web:` log line when printed, else DSH `--host`/`--port`, else
+   `http://127.0.0.1:3080/`.
    Restart kills the running server (owned or adopted) then relaunches.
    Quit / Stop: owned → SIGTERM/SIGKILL; adopted → detach only.
 
@@ -118,10 +118,9 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
 - Auto-starts at launch when `dsh.enabled` is true (default false).
 - Preferences: a launch-command editor (default inside it), a Start button
   that starts DSH immediately, and a toggle for auto-start on launch.
-- Popover **Agent** split button opens the web UI: main click / Window →
-  persistent `WKWebView` (`DshAgentWindowController`); Browser → system
-  default browser. URL is `dsh web:` log line, else `--host`/`--port` on the
-  DSH launch command, else `http://127.0.0.1:3080/`.
+- Popover **Agent** opens the web UI in a persistent `WKWebView`
+  (`DshAgentWindowController`). URL is `dsh web:` log line, else
+  `--host`/`--port` on the DSH launch command, else `http://127.0.0.1:3080/`.
 
 ### Metrics
 
@@ -237,7 +236,9 @@ Notes:
 - Cwd is derived from the resolved binary path (needed for relative Metal shader sources).
 - Adopt detection uses host/port parsed from those flags.
 - Preferences (⌘, from popover) edits the same schema and restarts the server
-  (Restart kills adopted; Quit/Stop do not).
+  (Restart kills adopted; Quit/Stop do not). Opening Preferences or the DSH
+  Agent window temporarily uses a regular activation policy so controls receive
+  clicks; closing the last titled window restores menu-bar-only (accessory) mode.
 - `memory_watchdog` is off by default; when enabled, restarts owned ds4-server when
   host RAM used % crosses the threshold (not tray GPU MEM). Set `kill_adopted: true`
   only if adopted externals should be killed on watchdog trips too.

@@ -13,7 +13,7 @@ struct FanRulesPreferences: View {
     var body: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
-                Toggle("Enable fan monitoring", isOn: $fansEnabled)
+                PrefsToggle("Enable fan monitoring", isOn: $fansEnabled)
 
                 HStack {
                     Text("Poll interval (seconds)")
@@ -25,12 +25,12 @@ struct FanRulesPreferences: View {
                         .font(.system(.body, design: .monospaced))
                 }
 
-                Toggle("Show SMC temperatures in popover", isOn: $showTempsInPopover)
+                PrefsToggle("Show SMC temperatures in popover", isOn: $showTempsInPopover)
 
                 Divider()
 
                 HStack {
-                    Toggle("Auto-trigger rules engine", isOn: $rulesEnabled)
+                    PrefsToggle("Auto-trigger rules engine", isOn: $rulesEnabled)
                         .disabled(!fansEnabled)
                     Spacer()
                     authorizationBadge
@@ -54,7 +54,7 @@ struct FanRulesPreferences: View {
                     }
                 }
 
-                Toggle("Reset fans to auto on quit", isOn: $onQuitReset)
+                PrefsToggle("Reset fans to auto on quit", isOn: $onQuitReset)
                     .disabled(!rulesEnabled)
 
                 if rulesEnabled {
@@ -109,8 +109,7 @@ private struct FanRuleEditorRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Toggle("", isOn: $rule.enabled)
-                    .labelsHidden()
+                PrefsToggle("", isOn: $rule.enabled)
                 Picker("Sensor", selection: $rule.sensor) {
                     ForEach(FanSensor.allCases) { sensor in
                         Text(sensor.label).tag(sensor)

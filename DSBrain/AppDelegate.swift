@@ -1,7 +1,7 @@
 import Cocoa
 import SwiftUI
 
-public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem!
     private var popover = NSPopover()
     private var popoverHosting: NSViewController!
@@ -88,8 +88,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
             onQuit: { [weak self] in self?.quitApp() },
             onOpenPreferences: { [weak self] in self?.showPreferences() },
             onClosePopover: { [weak self] in self?.closePopover() },
-            onOpenAgentWindow: { [weak self] in self?.openAgent(inBrowser: false) },
-            onOpenAgentBrowser: { [weak self] in self?.openAgent(inBrowser: true) }
+            onOpenAgentWindow: { [weak self] in self?.openAgent() }
         ))
     }
 
@@ -145,14 +144,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         serverManager.restart(with: config)
     }
 
-    private func openAgent(inBrowser: Bool) {
+    private func openAgent() {
         closePopover()
-        let url = dshManager.webURL()
-        if inBrowser {
-            DshAgentWindowController.shared.openInBrowser(url: url)
-        } else {
-            DshAgentWindowController.shared.show(url: url)
-        }
+        DshAgentWindowController.shared.show(url: dshManager.webURL())
     }
 
     /// LSUIElement apps have no Edit menu by default, so Cmd+C/X/V/A do nothing
@@ -196,8 +190,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
 
     private func showPreferences() {
         closePopover()
-        NSApp.activate(ignoringOtherApps: true)
-
         DispatchQueue.main.async { [weak self] in
             self?.presentPreferencesWindow()
         }
@@ -224,11 +216,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
             // Always rebuild content so launch command / other fields reload from disk
             // (reusing a closed window kept a stale @StateObject).
             existing.contentView = NSHostingView(rootView: rootView)
-            existing.makeKeyAndOrderFront(nil)
+            AppActivation.present(existing)
             return
         }
 
-        let window = NSWindow(
+        let window = ChromeWindow(
             contentRect: NSRect(x: 0, y: 0, width: 540, height: 600),
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered,
@@ -237,9 +229,14 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         window.title = "DSBrain Preferences"
         window.center()
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.contentView = NSHostingView(rootView: rootView)
-        window.makeKeyAndOrderFront(nil)
         preferencesWindow = window
+        AppActivation.present(window)
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        AppActivation.restoreAccessoryIfIdle(closing: notification.object as? NSWindow)
     }
 
     private func startRefreshTimer() {

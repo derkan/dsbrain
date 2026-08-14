@@ -11,7 +11,6 @@ struct PopoverView: View {
     let onOpenPreferences: () -> Void
     let onClosePopover: () -> Void
     let onOpenAgentWindow: () -> Void
-    let onOpenAgentBrowser: () -> Void
 
     private var appName: String {
         Bundle.main.infoDictionary?["CFBundleName"] as? String ?? "DSBrain"
@@ -97,11 +96,8 @@ struct PopoverView: View {
 
     private var actions: some View {
         HStack(spacing: 8) {
-            AgentSplitButton(
-                onWindow: onOpenAgentWindow,
-                onBrowser: onOpenAgentBrowser
-            )
-            .frame(width: 78, height: 22)
+            Button("Agent") { onOpenAgentWindow() }
+                .controlSize(.small)
 
             if !serverManager.isRunning {
                 Button("Start") {

@@ -83,7 +83,7 @@ struct PreferencesView: View {
     private var dshSection: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
-                Toggle("Start DSH automatically on launch", isOn: $viewModel.dshEnabled)
+                PrefsToggle("Start DSH automatically on launch", isOn: $viewModel.dshEnabled)
                 Text("DSH is the DeepSeek Harness coding agent. When enabled, `npx @deepseek-ai/dsh web` runs as a background process; its output appears in the DSH Log accordion.")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
@@ -140,7 +140,7 @@ struct PreferencesView: View {
     private var featuresSection: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
-                Toggle("Start server automatically on launch", isOn: $viewModel.autoStart)
+                PrefsToggle("Start server automatically on launch", isOn: $viewModel.autoStart)
                 HStack {
                     Text("Log lines in popover")
                     Spacer()
@@ -156,11 +156,11 @@ struct PreferencesView: View {
 
                 Divider()
 
-                Toggle("Restart server when system RAM is high", isOn: $viewModel.memoryWatchdogEnabled)
+                PrefsToggle("Restart server when system RAM is high", isOn: $viewModel.memoryWatchdogEnabled)
                 Text("Uses host memory (not tray GPU MEM). Restarts the owned ds4-server process.")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
-                Toggle("Also kill adopted (external) servers", isOn: $viewModel.memoryWatchdogKillAdopted)
+                PrefsToggle("Also kill adopted (external) servers", isOn: $viewModel.memoryWatchdogKillAdopted)
                     .disabled(!viewModel.memoryWatchdogEnabled)
                 Text("Off (default): leave manually launched ds4-server alone. On: SIGTERM/SIGKILL then relaunch.")
                     .font(.caption2)
@@ -242,14 +242,14 @@ struct PreferencesView: View {
                 Text("Compact metrics beside the menu-bar icon. P/T speeds use a live ~3s window from ds4-server logs.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Toggle("Show GPU utilization", isOn: $viewModel.showGPU)
-                Toggle("Show GPU memory (MEM)", isOn: $viewModel.showGPUMem)
-                Toggle("Show prefill speed (P:)", isOn: $viewModel.showPrefillTPS)
-                Toggle("Show generation speed (T:)", isOn: $viewModel.showGenTPS)
-                Toggle("Show context fill (C:)", isOn: $viewModel.showCtx)
-                Toggle("Show KV prompt-cache hit (HIT)", isOn: $viewModel.showKVHit)
-                Toggle("Show fan RPM (F:)", isOn: $viewModel.showFanRPM)
-                Toggle("Show GPU temperature (G:°)", isOn: $viewModel.showGPUTemp)
+                PrefsToggle("Show GPU utilization", isOn: $viewModel.showGPU)
+                PrefsToggle("Show GPU memory (MEM)", isOn: $viewModel.showGPUMem)
+                PrefsToggle("Show prefill speed (P:)", isOn: $viewModel.showPrefillTPS)
+                PrefsToggle("Show generation speed (T:)", isOn: $viewModel.showGenTPS)
+                PrefsToggle("Show context fill (C:)", isOn: $viewModel.showCtx)
+                PrefsToggle("Show KV prompt-cache hit (HIT)", isOn: $viewModel.showKVHit)
+                PrefsToggle("Show fan RPM (F:)", isOn: $viewModel.showFanRPM)
+                PrefsToggle("Show GPU temperature (G:°)", isOn: $viewModel.showGPUTemp)
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)

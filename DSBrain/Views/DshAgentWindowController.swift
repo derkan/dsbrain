@@ -20,12 +20,7 @@ final class DshAgentWindowController: NSObject, NSWindowDelegate, WKNavigationDe
     func show(url: URL) {
         let window = ensureWindow()
         loadIfNeeded(url)
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-    }
-
-    func openInBrowser(url: URL) {
-        NSWorkspace.shared.open(url)
+        AppActivation.present(window)
     }
 
     // MARK: - Window
@@ -47,7 +42,7 @@ final class DshAgentWindowController: NSObject, NSWindowDelegate, WKNavigationDe
         webView.allowsBackForwardNavigationGestures = true
         self.webView = webView
 
-        let window = NSWindow(
+        let window = ChromeWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
@@ -89,6 +84,7 @@ final class DshAgentWindowController: NSObject, NSWindowDelegate, WKNavigationDe
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         sender.orderOut(nil)
+        AppActivation.restoreAccessoryIfIdle(closing: sender)
         return false
     }
 
