@@ -1,6 +1,6 @@
 cask "dsbrain" do
   version "1.0.2"
-  sha256 "a12f9b54648a34af6159c54cd720b41470c5d5de31c809d9ede52d872c9f07d5"
+  sha256 "d16762ad934f9f571adcecf37fce769773e696fc9cf3cae5ed625a5b463e37ac"
 
   url "https://github.com/derkan/dsbrain/releases/download/v#{version}/DSBrain-#{version}-macos-arm64.zip"
   name "DSBrain"
