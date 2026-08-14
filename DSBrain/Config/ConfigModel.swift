@@ -90,6 +90,44 @@ struct TrayConfig: Codable, Equatable {
     }
 }
 
+/// DSH coding-agent web server (`npx @deepseek-ai/dsh web`), a second
+/// background process separate from ds4-server.
+struct DSHConfig: Codable, Equatable {
+    /// Whether to start DSH automatically when the app launches.
+    var enabled: Bool
+    /// Full launch command, run via `bash -lc`. Defaults to the DSH web server.
+    var launchCommand: String
+    /// Popover DSH-log ring buffer size.
+    var maxLogLines: Int
+
+    enum CodingKeys: String, CodingKey {
+        case enabled
+        case launchCommand = "launch_command"
+        case maxLogLines = "max_lines"
+    }
+
+    init(
+        enabled: Bool = false,
+        launchCommand: String = DshLaunchCommand.defaultCommand,
+        maxLogLines: Int = 200
+    ) {
+        self.enabled = enabled
+        self.launchCommand = launchCommand
+        self.maxLogLines = maxLogLines
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = DSHConfig()
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? d.enabled
+        launchCommand =
+            try c.decodeIfPresent(String.self, forKey: .launchCommand) ?? DshLaunchCommand.defaultCommand
+        maxLogLines = try c.decodeIfPresent(Int.self, forKey: .maxLogLines) ?? d.maxLogLines
+    }
+
+    static var `default`: Self { DSHConfig() }
+}
+
 /// Restart ds4-server when host (system) RAM exceeds a percent of physical DRAM.
 struct MemoryWatchdogConfig: Codable, Equatable {
     var enabled: Bool
@@ -142,6 +180,8 @@ struct AppConfig: Codable {
     var autoStart: Bool
     /// Absolute path to preferred terminal `.app` for Pi/Codex. Empty → auto (iTerm if present).
     var terminalAppPath: String
+    /// DSH coding-agent web server (`npx @deepseek-ai/dsh web`) process settings.
+    var dsh: DSHConfig
 
     enum CodingKeys: String, CodingKey {
         case server
@@ -151,6 +191,7 @@ struct AppConfig: Codable {
         case memoryWatchdog = "memory_watchdog"
         case autoStart = "auto_start"
         case terminalAppPath = "terminal_app"
+        case dsh
     }
 
     init(
@@ -160,7 +201,8 @@ struct AppConfig: Codable {
         fans: FanConfig = FanConfig(),
         memoryWatchdog: MemoryWatchdogConfig = .default,
         autoStart: Bool = true,
-        terminalAppPath: String = ""
+        terminalAppPath: String = "",
+        dsh: DSHConfig = .default
     ) {
         self.server = server
         self.maxLogLines = maxLogLines
@@ -169,6 +211,7 @@ struct AppConfig: Codable {
         self.memoryWatchdog = memoryWatchdog
         self.autoStart = autoStart
         self.terminalAppPath = terminalAppPath
+        self.dsh = dsh
     }
 
     init(from decoder: Decoder) throws {
@@ -182,6 +225,7 @@ struct AppConfig: Codable {
             try c.decodeIfPresent(MemoryWatchdogConfig.self, forKey: .memoryWatchdog) ?? d.memoryWatchdog
         autoStart = try c.decodeIfPresent(Bool.self, forKey: .autoStart) ?? d.autoStart
         terminalAppPath = try c.decodeIfPresent(String.self, forKey: .terminalAppPath) ?? d.terminalAppPath
+        dsh = try c.decodeIfPresent(DSHConfig.self, forKey: .dsh) ?? d.dsh
     }
 
     static var `default`: Self {

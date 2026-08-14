@@ -27,6 +27,10 @@ final class PreferencesViewModel: ObservableObject {
     @Published var fanRules: [FanRule] = FanRule.defaultSeed
     /// Absolute `.app` path for Pi/Codex terminal launches.
     @Published var terminalAppPath: String = TerminalApp.defaultPath()
+    /// DSH coding-agent web server settings.
+    @Published var dshEnabled: Bool = false
+    @Published var dshLaunchCommand: String = DshLaunchCommand.defaultCommand
+    @Published var dshMaxLinesText: String = "200"
 
     var terminalAppOptions: [TerminalApp.Option] {
         TerminalApp.pickerOptions(including: terminalAppPath)
@@ -75,6 +79,9 @@ final class PreferencesViewModel: ObservableObject {
         fansOnQuitReset = config.fans.rules.onQuitReset
         fanRules = config.fans.rules.items
         terminalAppPath = TerminalApp.resolvedPath(fromConfigured: config.terminalAppPath)
+        dshEnabled = config.dsh.enabled
+        dshLaunchCommand = config.dsh.launchCommand
+        dshMaxLinesText = String(config.dsh.maxLogLines)
     }
 
     func removeFanRule(id: UUID) {
@@ -123,6 +130,11 @@ final class PreferencesViewModel: ObservableObject {
         )
         config.autoStart = autoStart
         config.terminalAppPath = terminalAppPath
+        config.dsh = DSHConfig(
+            enabled: dshEnabled,
+            launchCommand: dshLaunchCommand.trimmingCharacters(in: .whitespacesAndNewlines),
+            maxLogLines: max(10, Int(dshMaxLinesText) ?? 200)
+        )
         let maxPct = Double(memoryWatchdogMaxPercentText) ?? 90
         let cooldown = Double(memoryWatchdogCooldownText) ?? 180
         config.memoryWatchdog = MemoryWatchdogConfig(

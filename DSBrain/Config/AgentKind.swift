@@ -5,6 +5,7 @@ enum AgentKind: String, Codable, CaseIterable, Equatable, Identifiable {
     case omp
     case codex
     case cursor
+    case dsh
 
     var id: String { rawValue }
 
@@ -14,6 +15,7 @@ enum AgentKind: String, Codable, CaseIterable, Equatable, Identifiable {
         case .omp: return "OMP"
         case .codex: return "Codex"
         case .cursor: return "Cursor"
+        case .dsh: return "DSH"
         }
     }
 
@@ -24,13 +26,14 @@ enum AgentKind: String, Codable, CaseIterable, Equatable, Identifiable {
         case .omp: return "sparkles"
         case .codex: return "chevron.left.forwardslash.chevron.right"
         case .cursor: return "macwindow"
+        case .dsh: return "wand.and.stars"
         }
     }
 
     /// Needs a running ds4-server (OpenAI-compatible endpoint).
     var requiresServer: Bool {
         switch self {
-        case .pi, .omp, .codex: return true
+        case .pi, .omp, .codex, .dsh: return true
         case .cursor: return false
         }
     }

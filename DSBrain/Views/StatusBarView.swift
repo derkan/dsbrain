@@ -37,6 +37,16 @@ struct StatusBarView: View {
                         : nil
                 )
             }
+            if model.tray.showSSDHit {
+                MetricBar(
+                    label: "HIT",
+                    fraction: isRunning ? (serverManager.ssdStreamingCache?.hitRate ?? 0) : 0,
+                    muted: !isRunning,
+                    ink: ink,
+                    inkMuted: inkMuted,
+                    helpExtra: " SSD expert-cache hit"
+                )
+            }
             if model.tray.showPrefillTPS || model.tray.showGenTPS {
                 VStack(alignment: .leading, spacing: 0) {
                     if model.tray.showPrefillTPS {
@@ -63,27 +73,16 @@ struct StatusBarView: View {
                     }
                 }
             }
-            if model.tray.showCtx || model.tray.showSSDHit {
-                VStack(alignment: .leading, spacing: 0) {
-                    if model.tray.showCtx {
-                        CtxFillLine(
-                            fill: isRunning ? serverManager.contextFill : nil,
-                            ink: ink,
-                            inkMuted: inkMuted
-                        )
-                    }
-                    if model.tray.showSSDHit {
-                        SSDHitLine(
-                            hitRate: isRunning ? serverManager.ssdStreamingCache?.hitRate : nil,
-                            ink: ink,
-                            inkMuted: inkMuted
-                        )
-                    }
-                }
+            if model.tray.showCtx {
+                CtxFillLine(
+                    fill: isRunning ? serverManager.contextFill : nil,
+                    ink: ink,
+                    inkMuted: inkMuted
+                )
             }
-            // Gap after P/T/C/S before fan/temp column.
+            // Gap after P/T/C before fan/temp column.
             if (model.tray.showPrefillTPS || model.tray.showGenTPS
-                || model.tray.showCtx || model.tray.showSSDHit)
+                || model.tray.showCtx)
                 && (model.tray.showFanRPM || model.tray.showGPUTemp)
             {
                 Color.clear.frame(width: 4)
@@ -223,34 +222,6 @@ private struct CtxFillLine: View {
             fill.nCtx.map(String.init) ?? "?",
             fill.fillFraction * 100
         )
-    }
-}
-
-/// Compact SSD expert-cache hit rate from logs (e.g. `S: 87%`).
-private struct SSDHitLine: View {
-    let hitRate: Double?
-    let ink: Color
-    let inkMuted: Color
-
-    var body: some View {
-        Text(label)
-            .font(.system(size: 9, weight: .semibold, design: .monospaced))
-            .foregroundStyle(hitRate == nil ? inkMuted : ink)
-            .lineLimit(1)
-            .help(help)
-            .frame(minWidth: 48, alignment: .leading)
-    }
-
-    private var label: String {
-        guard let hitRate else { return "S: —" }
-        return String(format: "S: %.0f%%", hitRate * 100)
-    }
-
-    private var help: String {
-        guard let hitRate else {
-            return "SSD expert cache: waiting for hit_rate in ds4-server logs"
-        }
-        return String(format: "SSD expert-cache hit rate: %.1f%%", hitRate * 100)
     }
 }
 

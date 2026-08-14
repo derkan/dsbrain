@@ -4,10 +4,12 @@ import AppKit
 struct PopoverView: View {
     @ObservedObject var serverManager: ServerManager
     @ObservedObject var fanController: FanController
+    @ObservedObject var dshManager: DshManager
 
     let onRestart: () -> Void
     let onQuit: () -> Void
     let onOpenPreferences: () -> Void
+    let onClosePopover: () -> Void
 
     private var appName: String {
         Bundle.main.infoDictionary?["CFBundleName"] as? String ?? "DSBrain"
@@ -24,7 +26,8 @@ struct PopoverView: View {
 
             ProjectsView(
                 serverManager: serverManager,
-                projectStore: ProjectStore.shared
+                projectStore: ProjectStore.shared,
+                onClosePopover: onClosePopover
             )
 
             Divider()
@@ -38,6 +41,10 @@ struct PopoverView: View {
             Divider()
 
             LogView(lines: serverManager.recentLogs)
+
+            Divider()
+
+            LogView(lines: dshManager.recentLogs, title: "DSH Log")
 
             Divider()
 

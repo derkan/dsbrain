@@ -3,6 +3,7 @@ import AppKit
 
 struct LogView: View {
     let lines: [String]
+    var title: String = "Server Log"
     @State private var isExpanded = false
 
     private var logText: String {
@@ -11,7 +12,7 @@ struct LogView: View {
 
     var body: some View {
         AccordionSection(
-            title: "Server Log",
+            title: title,
             badge: lines.isEmpty ? nil : "\(lines.count)",
             isExpanded: $isExpanded
         ) {

@@ -45,7 +45,7 @@ enum AgentLauncher {
         switch agent {
         case .cursor:
             try launchCursor(path: normalized)
-        case .pi, .omp, .codex:
+        case .pi, .omp, .codex, .dsh:
             guard serverRunning else { throw LaunchError.serverStopped }
             let body = try scriptBody(agent: agent, path: normalized, host: host, port: port)
             // `.command` is the macOS convention for “run in Terminal when opened”.
@@ -88,6 +88,15 @@ enum AgentLauncher {
             #!/bin/bash
             cd \(qPath) || exit 1
             omp --config \(qConfig) --model ds4/deepseek-v4-flash
+            \(footer)
+            """
+        case .dsh:
+            // DSH web is the browser coding-agent GUI; it operates on the cwd of
+            // the process, so `cd` into the project before booting it.
+            return """
+            #!/bin/bash
+            cd \(qPath) || exit 1
+            npx @deepseek-ai/dsh web
             \(footer)
             """
         case .codex:
@@ -175,11 +184,31 @@ enum AgentLauncher {
         }
     }
 
-    /// Open the launch script with the chosen terminal — no Apple Events required.
+    /// Open the launch script with the chosen terminal.
     private static func openScript(scriptURL: URL, terminalAppPath: String) throws {
         guard FileManager.default.fileExists(atPath: terminalAppPath) else {
             throw LaunchError.terminalOpenFailed(TerminalApp.displayName(forPath: terminalAppPath))
         }
+
+        // iTerm2: open a new window with the project directory as working dir.
+        // No AppleScript = no macOS consent required. Splits get a normal shell
+        // because we don't rely on the profile's "Run Command" setting.
+        if terminalAppPath.contains("iTerm") {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            let projectDir = scriptURL.deletingLastPathComponent().path
+            task.arguments = [
+                "-a", terminalAppPath,
+                "--args",
+                "--new-window",
+                "--working-directory", projectDir
+            ]
+            try task.run()
+            task.waitUntilExit()
+            return
+        }
+
+        // Generic terminal (Terminal.app or fallback): .command file via open.
         let appURL = URL(fileURLWithPath: terminalAppPath)
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true

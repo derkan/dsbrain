@@ -10,6 +10,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
     private var preferencesWindow: NSWindow?
     private let serverManager = ServerManager.shared
     private let fanController = FanController.shared
+    private let dshManager = DshManager.shared
     private var refreshTimer: Timer?
 
     public override init() {
@@ -33,6 +34,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         refreshTimer?.invalidate()
         fanController.resetIfNeededOnQuit()
         fanController.stop()
+        dshManager.stop()
         serverManager.stop(killAdopted: false) {
             NSApp.reply(toApplicationShouldTerminate: true)
         }
@@ -81,9 +83,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         HostingViewController(rootView: PopoverView(
             serverManager: serverManager,
             fanController: fanController,
+            dshManager: dshManager,
             onRestart: { [weak self] in self?.restartServer() },
             onQuit: { [weak self] in self?.quitApp() },
-            onOpenPreferences: { [weak self] in self?.showPreferences() }
+            onOpenPreferences: { [weak self] in self?.showPreferences() },
+            onClosePopover: { [weak self] in self?.closePopover() }
         ))
     }
 
@@ -128,6 +132,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
         let config = ConfigManager.shared.load()
         if config.autoStart {
             serverManager.start(config: config)
+        }
+        if config.dsh.enabled {
+            dshManager.start(config: config)
         }
     }
 
@@ -187,11 +194,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
     private func presentPreferencesWindow() {
         let rootView = PreferencesView(
             fanController: fanController,
+            dshManager: dshManager,
             onSaveAndRestart: { [weak self] config in
                 self?.statusBarModel.reloadTrayConfig()
                 self?.fanController.reloadConfig()
                 self?.fanController.start()
                 self?.serverManager.restart(with: config)
+                if config.dsh.enabled {
+                    self?.dshManager.start(config: config)
+                } else {
+                    self?.dshManager.stop()
+                }
             }
         )
 

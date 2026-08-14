@@ -5,6 +5,9 @@ struct ProjectsView: View {
     @ObservedObject var serverManager: ServerManager
     @ObservedObject var projectStore: ProjectStore
 
+    /// Called after a project opens with an agent so the tray popover closes.
+    var onClosePopover: () -> Void = {}
+
     @State private var isExpanded = true
     @State private var errorMessage: String?
 
@@ -32,7 +35,7 @@ struct ProjectsView: View {
                 }
 
                 if projectStore.projects.isEmpty {
-                    Text("No recent projects. Click + to open a folder with Pi, OMP, Codex, or Cursor.")
+                    Text("No recent projects. Click + to open a folder with Pi, OMP, Codex, Cursor, or DSH.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
@@ -59,7 +62,7 @@ struct ProjectsView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Open a folder with Pi, OMP, Codex, or Cursor")
+        .help("Open a folder with Pi, OMP, Codex, Cursor, or DSH")
     }
 
     private func projectRow(_ project: ProjectEntry) -> some View {
@@ -143,6 +146,7 @@ struct ProjectsView: View {
                     isExpanded = true
                 }
             }
+            onClosePopover()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -165,7 +169,7 @@ struct ProjectsView: View {
     private func pickAgent() -> AgentKind? {
         let alert = NSAlert()
         alert.messageText = "Open with"
-        alert.informativeText = "Choose an agent for this folder. Pi, OMP, and Codex use the local ds4-server."
+        alert.informativeText = "Choose an agent for this folder. Pi, OMP, Codex, and DSH use the local ds4-server."
         alert.alertStyle = .informational
         for agent in AgentKind.allCases {
             alert.addButton(withTitle: agent.displayName)

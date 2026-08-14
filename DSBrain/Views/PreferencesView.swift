@@ -4,6 +4,7 @@ import AppKit
 struct PreferencesView: View {
     @StateObject private var viewModel = PreferencesViewModel()
     @ObservedObject var fanController: FanController
+    @ObservedObject var dshManager: DshManager
     var onSaveAndRestart: ((AppConfig) -> Void)?
 
     var body: some View {
@@ -11,6 +12,7 @@ struct PreferencesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     serverSection
+                    dshSection
                     featuresSection
                     projectsTerminalSection
                     traySection
@@ -75,6 +77,63 @@ struct PreferencesView: View {
             .padding(10)
         } label: {
             Label("Server", systemImage: "terminal")
+        }
+    }
+
+    private var dshSection: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle("Start DSH automatically on launch", isOn: $viewModel.dshEnabled)
+                Text("DSH is the DeepSeek Harness coding agent. When enabled, `npx @deepseek-ai/dsh web` runs as a background process; its output appears in the DSH Log accordion.")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+
+                Text("Launch command")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                MultilineTextEditor(text: $viewModel.dshLaunchCommand)
+                    .frame(minHeight: 80, maxHeight: 120)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(Color.secondary.opacity(0.3), lineWidth: 1)
+                    )
+                Text("Run via `bash -lc` from your home directory. Default: npx @deepseek-ai/dsh web")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+
+                HStack {
+                    Text("Log lines in popover")
+                    Spacer()
+                    TextField("200", text: $viewModel.dshMaxLinesText)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 60)
+                        .multilineTextAlignment(.trailing)
+                        .onChange(of: viewModel.dshMaxLinesText) { newValue in
+                            let digits = newValue.filter(\.isNumber)
+                            if digits != newValue { viewModel.dshMaxLinesText = digits }
+                        }
+                }
+
+                HStack {
+                    Button("Start DSH") {
+                        NSApp.keyWindow?.makeFirstResponder(nil)
+                        dshManager.start(
+                            command: viewModel.dshLaunchCommand.trimmingCharacters(in: .whitespacesAndNewlines),
+                            maxLogLines: Int(viewModel.dshMaxLinesText) ?? 200
+                        )
+                    }
+                    .controlSize(.small)
+                    .disabled(dshManager.isRunning)
+
+                    Text(dshManager.isRunning ? "DSH is running" : "DSH is stopped")
+                        .font(.caption)
+                        .foregroundStyle(dshManager.isRunning ? .green : .secondary)
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label("DSH Agent", systemImage: "wand.and.stars")
         }
     }
 
@@ -188,7 +247,7 @@ struct PreferencesView: View {
                 Toggle("Show prefill speed (P:)", isOn: $viewModel.showPrefillTPS)
                 Toggle("Show generation speed (T:)", isOn: $viewModel.showGenTPS)
                 Toggle("Show context fill (C:)", isOn: $viewModel.showCtx)
-                Toggle("Show SSD expert-cache hit (S:)", isOn: $viewModel.showSSDHit)
+                Toggle("Show SSD expert-cache hit (HIT)", isOn: $viewModel.showSSDHit)
                 Toggle("Show fan RPM (F:)", isOn: $viewModel.showFanRPM)
                 Toggle("Show GPU temperature (G:°)", isOn: $viewModel.showGPUTemp)
             }

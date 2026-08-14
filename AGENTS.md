@@ -43,8 +43,8 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
 - Badge states: stopped · loading · ready · busy · error.
 - Trailing compact metrics (togglable): vertical GPU/MEM mini-bars +
   `P: {n}tk/s` / `T: {n}tk/s` from a live ~3s rolling window +
-  `C: {used}/{n_ctx}` / `S: {hit}%` from ds4-server log lines
-  (context fill + SSD expert-cache hit rate).
+  `C: {used}/{n_ctx}` from ds4-server log lines (context fill) plus a
+  vertical `HIT` bar for the SSD expert-cache hit rate.
 - During prefill, the `T:` slot becomes `%:` + a horizontal accent bar
   (same thickness as the GPU/MEM tracks); after prefill, `T:` tk/s returns.
 - Click opens a transient `NSPopover` anchored under the icon (closes on outside click).
@@ -57,9 +57,11 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
    reopens with the last agent; trailing icon is Open with…. Persisted in
    `~/Library/Application Support/DSBrain/projects.yaml` (separate from config).
    Pi/OMP/Codex require ds4-server running; Cursor opens the folder in the IDE.
-   Pi/OMP/Codex open a temp `.command` script via `open -a <terminal_app>` (no Apple
-   Events). OMP gets an ephemeral `--config` overlay pointing at the configured
-   `--host` / `--port` (`ds4/deepseek-v4-flash`). Default terminal is iTerm if
+   iTerm2 uses AppleScript `run command` to avoid profile "Run Command" sticking
+   (which makes splits re-run the agent instead of a shell). Other terminals use
+   a temp `.command` file via `open -a <terminal_app>`. OMP gets an ephemeral
+   `--config` overlay pointing at the configured `--host` / `--port`
+   (`ds4/deepseek-v4-flash`). Default terminal is iTerm if
    installed, else Terminal — set in Preferences.
 3. **Fans** (accordion) — fan RPM, temps, manual/rules control.
    When fan monitoring is enabled and `smc-helper` is not setuid-root,
@@ -70,7 +72,9 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
    (phase-cumulative), Last error.
 5. **Server Log** (accordion, starts collapsed) — last N lines, selectable
    monospace text, sticky auto-scroll.
-6. **Actions** — Start · Restart · Quit.
+6. **DSH Log** (accordion, starts collapsed) — output of the DSH coding-agent
+   web server (`npx @deepseek-ai/dsh web`), last N lines, selectable monospace.
+7. **Actions** — Start · Restart · Quit.
    Restart kills the running server (owned or adopted) then relaunches.
    Quit / Stop: owned → SIGTERM/SIGKILL; adopted → detach only.
 
@@ -96,6 +100,20 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
 - Quit / stop adopted server: detach only — external `ds4-server` keeps running.
 - Launch auto-starts when `auto_start` is true (default).
 
+### DSH lifecycle
+
+- `DshManager` spawns the DSH coding-agent web server (`npx @deepseek-ai/dsh web`)
+  as a second background process, separate from ds4-server.
+- Command is run via `bash -lc` from the user's home directory (an explicit
+  `cd` in the command overrides it). Default command: `npx @deepseek-ai/dsh web`.
+- stdout/stderr go to the popover **DSH Log** ring buffer (`dsh.max_lines`,
+  default 200).
+- Quit / stop: SIGTERM, then SIGKILL after ~3s if still alive. No adopt logic
+  (DSH is always owned).
+- Auto-starts at launch when `dsh.enabled` is true (default false).
+- Preferences: a launch-command editor (default inside it), a Start button
+  that starts DSH immediately, and a toggle for auto-start on launch.
+
 ### Metrics
 
 - Prefill / generation speeds from ds4-server logs (`LogParser`):
@@ -106,7 +124,7 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
 - SSD streaming expert-cache size from startup
   `SSD streaming total expert budget … dynamic cache (N experts, …)` plus live
   `streaming expert cache … hit_rate=` telemetry → Activity “SSD cache: …” line
-  and tray `S: {hit}%` when `show_ssd_hit` is on.
+  and tray `HIT` vertical bar (0–100%) when `show_ssd_hit` is on.
 - KV disk cache from `KV disk cache … (budget=… MiB)` and
   `kv cache hit … tokens=N … load=X ms` → Activity “KV cache: …” line
   (last hit size/latency + session hit count + budget).
@@ -162,6 +180,12 @@ server:
       --host 127.0.0.1
       --port 8080
 
+dsh:
+  enabled: false
+  launch_command: |
+    npx @deepseek-ai/dsh web
+  max_lines: 200
+
 max_lines: 20
 auto_start: true
 # Absolute .app path for Pi/Codex; empty → iTerm if installed, else Terminal
@@ -205,6 +229,10 @@ Notes:
 - `memory_watchdog` is off by default; when enabled, restarts owned ds4-server when
   host RAM used % crosses the threshold (not tray GPU MEM). Set `kill_adopted: true`
   only if adopted externals should be killed on watchdog trips too.
+- `dsh` is the DSH coding-agent web server (`npx @deepseek-ai/dsh web`), a second
+  background process. Off by default; when enabled, auto-starts at launch and its
+  output shows in the popover DSH Log accordion. Projects can open a folder with
+  DSH (a `.command` terminal script that `cd` into the project and runs it).
 
 ---
 
@@ -223,8 +251,8 @@ DSBrain/
 └── DSBrain/
     ├── AppEntry.swift
     ├── AppDelegate.swift
-    ├── Config/                    # YAML, LaunchCommand, FanConfig, Projects, MemoryWatchdog
-    ├── Server/                    # process, log parse, activity, FanController
+    ├── Config/                    # YAML, LaunchCommand, DshLaunchCommand, FanConfig, Projects, MemoryWatchdog
+    ├── Server/                    # process, DshManager, log parse, activity, FanController
     ├── Views/                     # SwiftUI + tray status + fan UI + Projects
     ├── SMCKit/                    # SMC IOKit driver + fan models
     ├── Helper/                    # smc-helper CLI (setuid for fan writes)
