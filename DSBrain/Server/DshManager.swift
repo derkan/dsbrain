@@ -10,6 +10,8 @@ final class DshManager: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var recentLogs: [String] = []
     @Published private(set) var errorMessage: String?
+    /// Bind URL printed as `dsh web: http://…` (overrides command host/port when present).
+    @Published private(set) var advertisedWebURL: URL?
 
     private var process: Process?
     private var stdoutPipe: Pipe?
@@ -18,6 +20,13 @@ final class DshManager: ObservableObject {
     private var intentionalStop = false
 
     private init() {}
+
+    /// Resolved DSH web UI URL: advertised log line, else launch-command host/port, else default.
+    func webURL(config: AppConfig? = nil) -> URL {
+        if let advertisedWebURL { return advertisedWebURL }
+        let command = (config ?? ConfigManager.shared.load()).dsh.launchCommand
+        return DshLaunchCommand.webURL(fromCommand: command)
+    }
 
     func start(config: AppConfig) {
         start(command: config.dsh.launchCommand, maxLogLines: config.dsh.maxLogLines)
@@ -29,6 +38,7 @@ final class DshManager: ObservableObject {
         self.maxLogLines = max(10, maxLogLines)
         intentionalStop = false
         errorMessage = nil
+        advertisedWebURL = nil
         recentLogs.removeAll()
 
         let normalized = command.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -99,6 +109,7 @@ final class DshManager: ObservableObject {
             completion?()
         }
         isRunning = false
+        advertisedWebURL = nil
     }
 
     // MARK: - Private
@@ -132,6 +143,9 @@ final class DshManager: ObservableObject {
         recentLogs.append(line)
         if recentLogs.count > maxLogLines {
             recentLogs.removeFirst(recentLogs.count - maxLogLines)
+        }
+        if let url = DshLaunchCommand.advertisedWebURL(fromLogLine: line) {
+            advertisedWebURL = url
         }
     }
 

@@ -37,14 +37,14 @@ struct StatusBarView: View {
                         : nil
                 )
             }
-            if model.tray.showSSDHit {
+            if model.tray.showKVHit {
                 MetricBar(
                     label: "HIT",
-                    fraction: isRunning ? (serverManager.ssdStreamingCache?.hitRate ?? 0) : 0,
-                    muted: !isRunning,
+                    fraction: isRunning ? (serverManager.promptCacheHit?.hitRate ?? 0) : 0,
+                    muted: !isRunning || serverManager.promptCacheHit?.hitRate == nil,
                     ink: ink,
                     inkMuted: inkMuted,
-                    helpExtra: " SSD expert-cache hit"
+                    helpExtra: " KV prompt-cache hit (cached/prompt)"
                 )
             }
             if model.tray.showPrefillTPS || model.tray.showGenTPS {

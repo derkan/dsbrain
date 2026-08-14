@@ -42,6 +42,43 @@ struct SSDStreamingCacheInfo: Equatable {
     }
 }
 
+/// Prompt/KV prefix-cache hit, same accounting as DSH (`cached / prompt`).
+/// Taken from `prompt start` lines: `ctx={cached}..{prompt}:{suffix}`.
+struct PromptCacheHitInfo: Equatable {
+    var sessionCachedTokens: Int = 0
+    var sessionPromptTokens: Int = 0
+    var lastCachedTokens: Int = 0
+    var lastPromptTokens: Int = 0
+    var requestCount: Int = 0
+
+    /// Session-cumulative hit rate in 0...1, or nil before the first prompt.
+    var hitRate: Double? {
+        guard sessionPromptTokens > 0 else { return nil }
+        return min(max(Double(sessionCachedTokens) / Double(sessionPromptTokens), 0), 1)
+    }
+
+    var summaryLine: String {
+        guard let hitRate else { return "KV cache: hit —" }
+        var parts = [String(format: "hit %.0f%%", hitRate * 100)]
+        if lastPromptTokens > 0 {
+            parts.append(
+                "last \(ContextFillInfo.formatTokens(lastCachedTokens))/\(ContextFillInfo.formatTokens(lastPromptTokens))"
+            )
+        }
+        return "KV cache: " + parts.joined(separator: " · ")
+    }
+
+    func recording(cached: Int, prompt: Int) -> PromptCacheHitInfo {
+        var next = self
+        next.lastCachedTokens = cached
+        next.lastPromptTokens = prompt
+        next.sessionCachedTokens += cached
+        next.sessionPromptTokens += prompt
+        next.requestCount += 1
+        return next
+    }
+}
+
 /// KV disk-cache status from ds4-server logs (budget line + hit lines).
 struct KVDiskCacheInfo: Equatable {
     var budgetMiB: UInt64?
@@ -236,6 +273,7 @@ final class LogParser {
     private let contextWindowRegex: NSRegularExpression
     private let contextSpanRegex: NSRegularExpression
     private let generationTokensRegex: NSRegularExpression
+    private let promptStartRegex: NSRegularExpression
 
     init() {
         prefillChunkRegex = try! NSRegularExpression(
@@ -283,6 +321,10 @@ final class LogParser {
         generationTokensRegex = try! NSRegularExpression(
             pattern: #"\bgen=(\d+)\b"#,
             options: []
+        )
+        promptStartRegex = try! NSRegularExpression(
+            pattern: #"prompt start"#,
+            options: [.caseInsensitive]
         )
     }
 
@@ -387,6 +429,19 @@ final class LogParser {
         }
 
         return nil
+    }
+
+    /// Cache-read vs prompt tokens on `prompt start` (`ctx=cached..prompt:suffix`).
+    func extractPromptCacheHit(from line: String) -> (cached: Int, prompt: Int)? {
+        let nsLine = line as NSString
+        let full = NSRange(location: 0, length: nsLine.length)
+        guard promptStartRegex.firstMatch(in: line, options: [], range: full) != nil,
+              let match = contextSpanRegex.firstMatch(in: line, options: [], range: full),
+              let cached = int(in: line, match: match, group: 1),
+              let prompt = int(in: line, match: match, group: 2),
+              prompt > 0
+        else { return nil }
+        return (min(cached, prompt), prompt)
     }
 
     /// All context-fill updates present on a single log line (window, span, and/or gen).

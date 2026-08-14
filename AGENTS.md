@@ -44,7 +44,8 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
 - Trailing compact metrics (togglable): vertical GPU/MEM mini-bars +
   `P: {n}tk/s` / `T: {n}tk/s` from a live ~3s rolling window +
   `C: {used}/{n_ctx}` from ds4-server log lines (context fill) plus a
-  vertical `HIT` bar for the SSD expert-cache hit rate.
+  vertical `HIT` bar for KV prompt-cache hit (`cached/prompt` on
+  `prompt start`, same accounting as DSH).
 - During prefill, the `T:` slot becomes `%:` + a horizontal accent bar
   (same thickness as the GPU/MEM tracks); after prefill, `T:` tk/s returns.
 - Click opens a transient `NSPopover` anchored under the icon (closes on outside click).
@@ -74,7 +75,11 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
    monospace text, sticky auto-scroll.
 6. **DSH Log** (accordion, starts collapsed) — output of the DSH coding-agent
    web server (`npx @deepseek-ai/dsh web`), last N lines, selectable monospace.
-7. **Actions** — Start · Restart · Quit.
+7. **Actions** — Agent (split: Window / Browser) · Start · Restart · Preferences · Quit.
+   Agent Window embeds the DSH web UI in a persistent `WKWebView` (session
+   cookies / IndexedDB / last SPA URL survive reopen). Browser opens the same
+   URL in the system default browser. URL from the `dsh web:` log line when
+   printed, else DSH `--host`/`--port`, else `http://127.0.0.1:3080/`.
    Restart kills the running server (owned or adopted) then relaunches.
    Quit / Stop: owned → SIGTERM/SIGKILL; adopted → detach only.
 
@@ -113,6 +118,10 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
 - Auto-starts at launch when `dsh.enabled` is true (default false).
 - Preferences: a launch-command editor (default inside it), a Start button
   that starts DSH immediately, and a toggle for auto-start on launch.
+- Popover **Agent** split button opens the web UI: main click / Window →
+  persistent `WKWebView` (`DshAgentWindowController`); Browser → system
+  default browser. URL is `dsh web:` log line, else `--host`/`--port` on the
+  DSH launch command, else `http://127.0.0.1:3080/`.
 
 ### Metrics
 
@@ -124,10 +133,13 @@ There is no `.xcodeproj` in-tree. Open `Package.swift` or run `make xcode`.
 - SSD streaming expert-cache size from startup
   `SSD streaming total expert budget … dynamic cache (N experts, …)` plus live
   `streaming expert cache … hit_rate=` telemetry → Activity “SSD cache: …” line
-  and tray `HIT` vertical bar (0–100%) when `show_ssd_hit` is on.
+  (expert-cache hit is not shown in the tray; ds4 does not log it live).
+- KV prompt-cache hit from `prompt start` `ctx={cached}..{prompt}:{suffix}`
+  → session-cumulative `cached/prompt` (same as DSH Cache hit %) on the
+  tray `HIT` bar when `show_kv_hit` is on, and Activity “KV cache: hit …”.
 - KV disk cache from `KV disk cache … (budget=… MiB)` and
-  `kv cache hit … tokens=N … load=X ms` → Activity “KV cache: …” line
-  (last hit size/latency + session hit count + budget).
+  `kv cache hit … tokens=N … load=X ms` → Activity “KV cache: …” extras
+  (disk-hit count + budget).
 - Context fill from logs: `context buffers … (ctx=N)` for window size and
   `ctx=cached..prompt:suffix` (+ optional `gen=N`) for tokens used → Activity
   progress + tray `C:`.
@@ -203,7 +215,7 @@ tray:
   show_prefill_tps: true
   show_gen_tps: true
   show_ctx: true
-  show_ssd_hit: true
+  show_kv_hit: true
   show_fan_rpm: true
   show_gpu_temp: true
 
@@ -253,7 +265,7 @@ DSBrain/
     ├── AppDelegate.swift
     ├── Config/                    # YAML, LaunchCommand, DshLaunchCommand, FanConfig, Projects, MemoryWatchdog
     ├── Server/                    # process, DshManager, log parse, activity, FanController
-    ├── Views/                     # SwiftUI + tray status + fan UI + Projects
+    ├── Views/                     # SwiftUI + tray + fan + Projects + DSH WKWebView window
     ├── SMCKit/                    # SMC IOKit driver + fan models
     ├── Helper/                    # smc-helper CLI (setuid for fan writes)
     └── Utilities/                 # paths, logger, process, GPU/system/fan/agent launchers

@@ -34,7 +34,7 @@ struct TrayConfig: Codable, Equatable {
     var showPrefillTPS: Bool
     var showGenTPS: Bool
     var showCtx: Bool
-    var showSSDHit: Bool
+    var showKVHit: Bool
     var showFanRPM: Bool
     var showGPUTemp: Bool
 
@@ -44,7 +44,7 @@ struct TrayConfig: Codable, Equatable {
         case showPrefillTPS = "show_prefill_tps"
         case showGenTPS = "show_gen_tps"
         case showCtx = "show_ctx"
-        case showSSDHit = "show_ssd_hit"
+        case showKVHit = "show_kv_hit"
         case showFanRPM = "show_fan_rpm"
         case showGPUTemp = "show_gpu_temp"
     }
@@ -55,7 +55,7 @@ struct TrayConfig: Codable, Equatable {
         showPrefillTPS: Bool = true,
         showGenTPS: Bool = true,
         showCtx: Bool = true,
-        showSSDHit: Bool = true,
+        showKVHit: Bool = true,
         showFanRPM: Bool = true,
         showGPUTemp: Bool = true
     ) {
@@ -64,7 +64,7 @@ struct TrayConfig: Codable, Equatable {
         self.showPrefillTPS = showPrefillTPS
         self.showGenTPS = showGenTPS
         self.showCtx = showCtx
-        self.showSSDHit = showSSDHit
+        self.showKVHit = showKVHit
         self.showFanRPM = showFanRPM
         self.showGPUTemp = showGPUTemp
     }
@@ -77,7 +77,7 @@ struct TrayConfig: Codable, Equatable {
         showPrefillTPS = try c.decodeIfPresent(Bool.self, forKey: .showPrefillTPS) ?? d.showPrefillTPS
         showGenTPS = try c.decodeIfPresent(Bool.self, forKey: .showGenTPS) ?? d.showGenTPS
         showCtx = try c.decodeIfPresent(Bool.self, forKey: .showCtx) ?? d.showCtx
-        showSSDHit = try c.decodeIfPresent(Bool.self, forKey: .showSSDHit) ?? d.showSSDHit
+        showKVHit = try c.decodeIfPresent(Bool.self, forKey: .showKVHit) ?? d.showKVHit
         showFanRPM = try c.decodeIfPresent(Bool.self, forKey: .showFanRPM) ?? d.showFanRPM
         showGPUTemp = try c.decodeIfPresent(Bool.self, forKey: .showGPUTemp) ?? d.showGPUTemp
     }
@@ -85,7 +85,7 @@ struct TrayConfig: Codable, Equatable {
     static var `default`: Self { TrayConfig() }
 
     var showsAnyMetric: Bool {
-        showGPU || showGPUMem || showPrefillTPS || showGenTPS || showCtx || showSSDHit
+        showGPU || showGPUMem || showPrefillTPS || showGenTPS || showCtx || showKVHit
             || showFanRPM || showGPUTemp
     }
 }

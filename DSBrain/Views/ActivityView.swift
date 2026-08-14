@@ -173,13 +173,42 @@ struct ActivityView: View {
 
     @ViewBuilder
     private var kvCacheSection: some View {
-        if let cache = serverManager.kvDiskCache {
+        if let hit = serverManager.promptCacheHit, hit.requestCount > 0 {
+            let extra = serverManager.kvDiskCache.map { kvSuffix(from: $0) } ?? ""
+            Text(hit.summaryLine + extra)
+                .font(.system(.caption2, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .help(kvHelp)
+        } else if let cache = serverManager.kvDiskCache {
             Text(cache.summaryLine)
                 .font(.system(.caption2, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
                 .help(cache.path.map { "KV disk cache at \($0)" } ?? "KV disk cache")
         }
+    }
+
+    private func kvSuffix(from cache: KVDiskCacheInfo) -> String {
+        var parts: [String] = []
+        if cache.hitCount > 0 {
+            parts.append(cache.hitCount == 1 ? "1 disk" : "\(cache.hitCount) disk")
+        }
+        if let budgetMiB = cache.budgetMiB {
+            if budgetMiB >= 1024 {
+                parts.append(String(format: "budget %.1f GiB", Double(budgetMiB) / 1024.0))
+            } else {
+                parts.append("budget \(budgetMiB) MiB")
+            }
+        }
+        return parts.isEmpty ? "" : " · " + parts.joined(separator: " · ")
+    }
+
+    private var kvHelp: String {
+        if let path = serverManager.kvDiskCache?.path {
+            return "Prompt/KV prefix cache (DSH-style cached/prompt). Disk: \(path)"
+        }
+        return "Prompt/KV prefix cache from ctx=cached..prompt on prompt start (same as DSH Cache hit %)"
     }
 
     private var speedChips: some View {

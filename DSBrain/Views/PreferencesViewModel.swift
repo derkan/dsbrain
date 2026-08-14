@@ -11,7 +11,7 @@ final class PreferencesViewModel: ObservableObject {
     @Published var showPrefillTPS: Bool = true
     @Published var showGenTPS: Bool = true
     @Published var showCtx: Bool = true
-    @Published var showSSDHit: Bool = true
+    @Published var showKVHit: Bool = true
     @Published var showFanRPM: Bool = true
     @Published var showGPUTemp: Bool = true
     @Published var autoStart: Bool = true
@@ -63,7 +63,7 @@ final class PreferencesViewModel: ObservableObject {
         showPrefillTPS = config.tray.showPrefillTPS
         showGenTPS = config.tray.showGenTPS
         showCtx = config.tray.showCtx
-        showSSDHit = config.tray.showSSDHit
+        showKVHit = config.tray.showKVHit
         showFanRPM = config.tray.showFanRPM
         showGPUTemp = config.tray.showGPUTemp
         autoStart = config.autoStart
@@ -114,7 +114,7 @@ final class PreferencesViewModel: ObservableObject {
             showPrefillTPS: showPrefillTPS,
             showGenTPS: showGenTPS,
             showCtx: showCtx,
-            showSSDHit: showSSDHit,
+            showKVHit: showKVHit,
             showFanRPM: showFanRPM,
             showGPUTemp: showGPUTemp
         )

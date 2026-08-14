@@ -110,6 +110,30 @@ final class LogParserTests: XCTestCase {
         XCTAssertEqual(tokens, 4096)
         XCTAssertEqual(loadMs, 12.5, accuracy: 0.001)
     }
+
+    func testPromptCacheHitFromPromptStart() throws {
+        let cold =
+            "0814 10:42:05 ds4-server: chat ctx=0..13142:13142 TOOLS prompt start"
+        let continued =
+            "0814 10:45:44 ds4-server: chat ctx=13537..13616:79 TOOLS prompt start"
+        let diskRestore =
+            "ds4-server: chat ctx=13024..53385:40361 TOOLS prompt start"
+        let prefillNotStart =
+            "ds4-server: chat ctx=13537..13616:79 TOOLS prefill chunk 0/79 (0.0%) chunk=0.00 t/s"
+
+        XCTAssertEqual(parser.extractPromptCacheHit(from: cold)?.cached, 0)
+        XCTAssertEqual(parser.extractPromptCacheHit(from: cold)?.prompt, 13142)
+        XCTAssertEqual(parser.extractPromptCacheHit(from: continued)?.cached, 13537)
+        XCTAssertEqual(parser.extractPromptCacheHit(from: diskRestore)?.prompt, 53385)
+        XCTAssertNil(parser.extractPromptCacheHit(from: prefillNotStart))
+
+        var hit = PromptCacheHitInfo()
+        hit = hit.recording(cached: 0, prompt: 13142)
+        hit = hit.recording(cached: 13537, prompt: 13616)
+        XCTAssertEqual(hit.hitRate ?? -1, 13537.0 / (13142.0 + 13616.0), accuracy: 0.0001)
+        XCTAssertEqual(hit.requestCount, 2)
+        XCTAssertTrue(hit.summaryLine.contains("hit 51%") || hit.summaryLine.contains("hit 50%"))
+    }
 }
 
 final class RollingMetricTests: XCTestCase {
@@ -272,6 +296,37 @@ final class DS4InstanceLockTests: XCTestCase {
         XCTAssertEqual(DS4InstanceLock.conflictPID(from: line), 41017)
         XCTAssertNil(DS4InstanceLock.conflictPID(from: "ds4: another ds4 process is already running; refusing to start"))
         XCTAssertNil(DS4InstanceLock.conflictPID(from: "ds4-server: listening on http://127.0.0.1:8080"))
+    }
+}
+
+final class DshLaunchCommandTests: XCTestCase {
+    func testDefaultWebURL() {
+        let url = DshLaunchCommand.webURL(fromCommand: "npx @deepseek-ai/dsh web")
+        XCTAssertEqual(url.scheme, "http")
+        XCTAssertEqual(url.host, "127.0.0.1")
+        XCTAssertEqual(url.port, 3080)
+    }
+
+    func testHostPortFlags() {
+        let url = DshLaunchCommand.webURL(fromCommand: "npx @deepseek-ai/dsh web --host 192.168.1.9 --port 4090")
+        XCTAssertEqual(url.host, "192.168.1.9")
+        XCTAssertEqual(url.port, 4090)
+    }
+
+    func testWildcardHostMapsToLoopback() {
+        XCTAssertEqual(
+            DshLaunchCommand.host(from: "dsh web --host 0.0.0.0 --port 3080"),
+            "127.0.0.1"
+        )
+    }
+
+    func testAdvertisedLogLine() {
+        let line = "dsh web: http://127.0.0.1:3080/ (LAN: http://192.168.1.9:3080)"
+        XCTAssertEqual(
+            DshLaunchCommand.advertisedWebURL(fromLogLine: line)?.absoluteString,
+            "http://127.0.0.1:3080/"
+        )
+        XCTAssertNil(DshLaunchCommand.advertisedWebURL(fromLogLine: "DSH started: npx @deepseek-ai/dsh web"))
     }
 }
 

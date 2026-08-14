@@ -247,7 +247,7 @@ struct PreferencesView: View {
                 Toggle("Show prefill speed (P:)", isOn: $viewModel.showPrefillTPS)
                 Toggle("Show generation speed (T:)", isOn: $viewModel.showGenTPS)
                 Toggle("Show context fill (C:)", isOn: $viewModel.showCtx)
-                Toggle("Show SSD expert-cache hit (HIT)", isOn: $viewModel.showSSDHit)
+                Toggle("Show KV prompt-cache hit (HIT)", isOn: $viewModel.showKVHit)
                 Toggle("Show fan RPM (F:)", isOn: $viewModel.showFanRPM)
                 Toggle("Show GPU temperature (G:°)", isOn: $viewModel.showGPUTemp)
             }

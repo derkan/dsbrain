@@ -87,7 +87,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
             onRestart: { [weak self] in self?.restartServer() },
             onQuit: { [weak self] in self?.quitApp() },
             onOpenPreferences: { [weak self] in self?.showPreferences() },
-            onClosePopover: { [weak self] in self?.closePopover() }
+            onClosePopover: { [weak self] in self?.closePopover() },
+            onOpenAgentWindow: { [weak self] in self?.openAgent(inBrowser: false) },
+            onOpenAgentBrowser: { [weak self] in self?.openAgent(inBrowser: true) }
         ))
     }
 
@@ -141,6 +143,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelega
     private func restartServer() {
         let config = ConfigManager.shared.load()
         serverManager.restart(with: config)
+    }
+
+    private func openAgent(inBrowser: Bool) {
+        closePopover()
+        let url = dshManager.webURL()
+        if inBrowser {
+            DshAgentWindowController.shared.openInBrowser(url: url)
+        } else {
+            DshAgentWindowController.shared.show(url: url)
+        }
     }
 
     /// LSUIElement apps have no Edit menu by default, so Cmd+C/X/V/A do nothing

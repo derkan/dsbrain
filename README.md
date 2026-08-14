@@ -6,7 +6,7 @@ macOS menu bar app that runs and monitors a local [ds4-server](https://github.co
 
 ### Menu bar
 
-Compact tray metrics beside the brain icon (GPU/MEM, P/T speeds, context, SSD hit, fans, temps).
+Compact tray metrics beside the brain icon (GPU/MEM, P/T speeds, context, KV hit, fans, temps).
 
 ![Menu bar](assets/menu-bar.png)
 
@@ -17,7 +17,7 @@ Compact tray metrics beside the brain icon (GPU/MEM, P/T speeds, context, SSD hi
 | **P:**     | Prefill speed (tokens/s, ~3s rolling window from logs)                                              |
 | **T:**     | Generation / decode speed (tokens/s); during prefill this slot shows **%:** progress instead        |
 | **C:**     | Context fill — tokens used / context window                                                         |
-| **S:**     | SSD streaming expert-cache hit rate (%)                                                             |
+| **HIT**    | KV prompt-cache hit % (`cached/prompt` on `prompt start`, same as DSH)                              |
 | **F:**     | Primary fan RPM                                                                                     |
 | **G:**     | GPU temperature (°C)                                                                                |
 | Brain icon | App glyph; colored badge = stopped / loading / ready / busy / error                                 |
@@ -47,8 +47,8 @@ Fan monitoring, rules, and command preview:
 - Launch `ds4-server` via a configurable command (`bash -lc`; PATH name or absolute path)
 - Adopt an already-running `ds4-server` on the configured `--host` / `--port`
   (or via `/tmp/ds4.lock` when the port is not bound yet)
-- Status bar: activity badge, GPU/MEM mini-bars, P/T speeds, context (`C:`), SSD cache hit (`S:`), fan RPM / GPU temp
-- Popover: Projects, Fans, Activity, Server Log, Start / Restart / Quit
+- Status bar: activity badge, GPU/MEM mini-bars, P/T speeds, context (`C:`), KV prompt-cache hit (`HIT`), fan RPM / GPU temp
+- Popover: Projects, Fans, Activity, Server Log, Agent (Window / Browser), Start / Restart / Quit
 - Projects: pin folders and open with [Pi](https://github.com/badlogic/pi-mono), [OMP](https://github.com/can1357/oh-my-pi) (`omp`), Codex CLI, or Cursor against the local OpenAI-compatible endpoint
 - Preferences for launch command, tray toggles, memory watchdog, fan rules, terminal app
 - Optional host-RAM watchdog that restarts the owned server when usage crosses a threshold
@@ -157,7 +157,7 @@ tray:
   show_prefill_tps: true
   show_gen_tps: true
   show_ctx: true
-  show_ssd_hit: true
+  show_kv_hit: true
   show_fan_rpm: true
   show_gpu_temp: true
 

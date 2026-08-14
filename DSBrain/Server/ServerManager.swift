@@ -25,6 +25,8 @@ final class ServerManager: ObservableObject {
     @Published private(set) var isRequestBusy = false
     @Published private(set) var ssdStreamingCache: SSDStreamingCacheInfo?
     @Published private(set) var kvDiskCache: KVDiskCacheInfo?
+    /// Session-cumulative prompt/KV prefix hit (DSH-style `cached / prompt`).
+    @Published private(set) var promptCacheHit: PromptCacheHitInfo?
     @Published private(set) var contextFill: ContextFillInfo?
 
     private var process: Process?
@@ -414,6 +416,7 @@ final class ServerManager: ObservableObject {
         activityTracker.resetForStop()
         ssdStreamingCache = nil
         kvDiskCache = nil
+        promptCacheHit = nil
         contextFill = nil
         resetSpeedWindows()
     }
@@ -465,6 +468,10 @@ final class ServerManager: ObservableObject {
         }
         if let update = logParser.extractKVDiskCacheUpdate(from: line) {
             kvDiskCache = update.applying(to: kvDiskCache)
+        }
+        if let sample = logParser.extractPromptCacheHit(from: line) {
+            promptCacheHit = (promptCacheHit ?? PromptCacheHitInfo())
+                .recording(cached: sample.cached, prompt: sample.prompt)
         }
         for update in logParser.extractContextFillUpdates(from: line) {
             contextFill = update.applying(to: contextFill)
