@@ -168,14 +168,11 @@ final class ServerManager: ObservableObject {
     }
 
     func tickActivity() {
-        activityTracker.tick(
-            tokensPerSecond: genTokensPerSecond ?? prefillTokensPerSecond
-        )
+        activityTracker.tick(tokensPerSecond: liveTokensPerSecond())
         prefillPercent = activityTracker.prefillPercent
-        if !isAdopted {
-            isLoadingModel = activityTracker.isLoadingModel
-            isRequestBusy = activityTracker.isRequestBusy
-        }
+        // Adopted servers need this too: their badge is fed by a tailed log file,
+        // and a missed terminal line would otherwise pin the badge forever.
+        publishActivityState()
         publishSpeedWindows()
 
         if isRunning {
@@ -215,10 +212,12 @@ final class ServerManager: ObservableObject {
         clearPipes()
         startTime = Date()
         isRunning = true
-        isLoadingModel = assumeLoading
-        isRequestBusy = false
         errorMessage = nil
         activityTracker.resetForStop()
+        if assumeLoading {
+            activityTracker.markLoading()
+        }
+        publishActivityState()
         resetSpeedWindows()
 
         let via = assumeLoading ? "instance lock" : "port \(serverPort)"
@@ -306,15 +305,15 @@ final class ServerManager: ObservableObject {
             startTime = Date()
             isRunning = true
             activityTracker.resetForStop()
-            isLoadingModel = true
-            isRequestBusy = false
+            activityTracker.markLoading()
+            publishActivityState()
             resetSpeedWindows()
         } catch {
             clearPipes()
             errorMessage = "Failed to start server: \(error.localizedDescription)"
             isRunning = false
-            isLoadingModel = false
-            isRequestBusy = false
+            activityTracker.resetForStop()
+            publishActivityState()
         }
     }
 
@@ -411,9 +410,8 @@ final class ServerManager: ObservableObject {
         gpuMemoryTotalBytes = nil
         systemMemoryPressure = nil
         startTime = nil
-        isLoadingModel = false
-        isRequestBusy = false
         activityTracker.resetForStop()
+        publishActivityState()
         ssdStreamingCache = nil
         kvDiskCache = nil
         promptCacheHit = nil
@@ -425,6 +423,19 @@ final class ServerManager: ObservableObject {
         prefillWindow.reset()
         genWindow.reset()
         avgTokensPerSecond = nil
+    }
+
+    /// The tracker owns loading/busy; these mirror it for the tray. Never set them
+    /// directly, or the next tick overwrites the value with the tracker's.
+    private func publishActivityState() {
+        isLoadingModel = activityTracker.isLoadingModel
+        isRequestBusy = activityTracker.isRequestBusy
+    }
+
+    /// In-window rate only. The published `…TokensPerSecond` values are sticky for
+    /// the tray display, so they must never feed the busy keep-alive.
+    private func liveTokensPerSecond() -> Double? {
+        genWindow.latest() ?? prefillWindow.latest()
     }
 
     private func publishSpeedWindows() {
@@ -479,8 +490,7 @@ final class ServerManager: ObservableObject {
 
         if !isAdopted || fromFile {
             activityTracker.ingest(line: line)
-            isLoadingModel = activityTracker.isLoadingModel
-            isRequestBusy = activityTracker.isRequestBusy
+            publishActivityState()
             prefillPercent = activityTracker.prefillPercent
         }
     }

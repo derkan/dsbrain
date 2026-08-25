@@ -11,6 +11,10 @@ struct TrayActivityTracker {
     private let logParser = LogParser()
     /// True after at least one `prefill chunk` line in the current prompt.
     private var sawPrefillChunk = false
+    /// True between `prompt start` and the terminal line for that request.
+    /// Gates the token-rate keep-alive in `tick` so a sticky tray rate cannot
+    /// re-arm the badge after `finish=stop`.
+    private var requestActive = false
 
     mutating func ingest(line: String) {
         let lower = line.lowercased()
@@ -32,6 +36,7 @@ struct TrayActivityTracker {
 
         if lower.contains("prompt start") {
             isRequestBusy = true
+            requestActive = true
             lastBusyAt = Date()
             sawPrefillChunk = false
             // Show bar immediately; chunk lines update the percent.
@@ -42,6 +47,7 @@ struct TrayActivityTracker {
 
         if lower.contains("prefill chunk") {
             isRequestBusy = true
+            requestActive = true
             lastBusyAt = Date()
             sawPrefillChunk = true
             if let progress = logParser.extractPrefillProgress(from: line) {
@@ -51,6 +57,7 @@ struct TrayActivityTracker {
 
         if lower.contains("decoding chunk=") {
             isRequestBusy = true
+            requestActive = true
             lastBusyAt = Date()
             clearPrefillProgress()
         }
@@ -59,8 +66,7 @@ struct TrayActivityTracker {
             || lower.contains("finish=stop")
             || lower.contains("finish=tool_calls")
         {
-            isRequestBusy = false
-            clearPrefillProgress()
+            endRequest()
         }
 
         // Aborted / failed prompts often skip "prompt done".
@@ -68,14 +74,12 @@ struct TrayActivityTracker {
             || lower.contains("metal backend unavailable")
             || (lower.contains("abort") && lower.contains("metal"))
         {
-            isRequestBusy = false
-            clearPrefillProgress()
+            endRequest()
         }
 
         if lower.contains("shutdown requested") {
             isLoadingModel = false
-            isRequestBusy = false
-            clearPrefillProgress()
+            endRequest()
         }
 
         if lower.contains("error") && !lower.contains("no error") {
@@ -85,10 +89,11 @@ struct TrayActivityTracker {
         }
     }
 
-    mutating func tick(tokensPerSecond: Double?) {
-        if let tps = tokensPerSecond, tps > 0 {
+    /// - Parameter now: Injectable clock so grace expiry is testable.
+    mutating func tick(tokensPerSecond: Double?, now: Date = Date()) {
+        if requestActive, let tps = tokensPerSecond, tps > 0 {
             isRequestBusy = true
-            lastBusyAt = Date()
+            lastBusyAt = now
             return
         }
         // Real prefill in progress (saw chunks): keep sticky until prompt done.
@@ -97,12 +102,24 @@ struct TrayActivityTracker {
             return
         }
         // prompt start set 0% but no chunks yet — drop after grace (failed/aborted).
-        if let lastBusyAt, Date().timeIntervalSince(lastBusyAt) > busyGrace {
+        if let lastBusyAt, now.timeIntervalSince(lastBusyAt) > busyGrace {
             if prefillPercent != nil, !sawPrefillChunk {
                 clearPrefillProgress()
             }
-            isRequestBusy = false
+            endRequest()
         }
+    }
+
+    /// Seed "loading" for a server DSBrain did not launch, where the load lines
+    /// were printed before the tail attached. Cleared by `listening on http://`.
+    mutating func markLoading() {
+        isLoadingModel = true
+    }
+
+    private mutating func endRequest() {
+        isRequestBusy = false
+        requestActive = false
+        clearPrefillProgress()
     }
 
     mutating func clearPrefillProgress() {
@@ -112,8 +129,7 @@ struct TrayActivityTracker {
 
     mutating func resetForStop() {
         isLoadingModel = false
-        isRequestBusy = false
-        clearPrefillProgress()
+        endRequest()
         lastBusyAt = nil
     }
 }
