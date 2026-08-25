@@ -170,6 +170,34 @@ final class TrayActivityTrackerTests: XCTestCase {
         XCTAssertFalse(tracker.isRequestBusy)
     }
 
+    func testFinishStopIsNotReArmedByStickyTokenRate() {
+        var tracker = TrayActivityTracker()
+        tracker.ingest(line: "ds4-server: chat ctx=11078..11128:50 gen=550")
+        tracker.ingest(line: "TOOLS decoding chunk=21.12 t/s avg=21.19 t/s 25.958s")
+        XCTAssertTrue(tracker.isRequestBusy)
+
+        tracker.ingest(
+            line: "ds4-server: chat ctx=10215..10578:363 gen=613 TOOLS finish=stop 32.485s"
+        )
+        XCTAssertFalse(tracker.isRequestBusy)
+
+        // The tray keeps showing the last t/s after the request ends; that sticky
+        // display value must not re-arm the busy badge.
+        tracker.tick(tokensPerSecond: 21.12)
+        XCTAssertFalse(tracker.isRequestBusy)
+    }
+
+    func testNextPromptReArmsBusyAfterFinish() {
+        var tracker = TrayActivityTracker()
+        tracker.ingest(line: "decoding chunk=21.12 t/s")
+        tracker.ingest(line: "chat ctx=0..901:901 gen=273 finish=stop 16.878s")
+        XCTAssertFalse(tracker.isRequestBusy)
+
+        tracker.ingest(line: "chat … prompt start")
+        tracker.tick(tokensPerSecond: 21.12)
+        XCTAssertTrue(tracker.isRequestBusy)
+    }
+
     func testZeroPrefillClearsWithoutChunks() {
         var tracker = TrayActivityTracker()
         tracker.ingest(line: "chat … prompt start")
@@ -181,6 +209,34 @@ final class TrayActivityTrackerTests: XCTestCase {
         tracker.ingest(line: "ds4: Metal model range 0.04..0.04 GiB is not covered by mapped model views")
         XCTAssertNil(tracker.prefillPercent)
         XCTAssertFalse(tracker.isRequestBusy)
+    }
+
+    /// A tailed log that never delivers the terminal line (rotation, truncation,
+    /// process gone) must still decay out of busy via the grace window.
+    func testBusyDecaysWhenTerminalLineNeverArrives() {
+        var tracker = TrayActivityTracker()
+        tracker.ingest(line: "decoding chunk=21.12 t/s avg=21.19 t/s 25.958s")
+        XCTAssertTrue(tracker.isRequestBusy)
+
+        tracker.tick(tokensPerSecond: nil, now: Date().addingTimeInterval(1))
+        XCTAssertTrue(tracker.isRequestBusy)
+
+        tracker.tick(tokensPerSecond: nil, now: Date().addingTimeInterval(10))
+        XCTAssertFalse(tracker.isRequestBusy)
+    }
+
+    func testAdoptedLoadingSurvivesUnrelatedLogLines() {
+        var tracker = TrayActivityTracker()
+        tracker.markLoading()
+        XCTAssertTrue(tracker.isLoadingModel)
+
+        // Tail picks up mid-load chatter; the badge must stay on "loading".
+        tracker.ingest(line: "ds4-server: context buffers 1.2 GiB (ctx=250000,")
+        tracker.tick(tokensPerSecond: nil)
+        XCTAssertTrue(tracker.isLoadingModel)
+
+        tracker.ingest(line: "ds4-server: listening on http://127.0.0.1:8080")
+        XCTAssertFalse(tracker.isLoadingModel)
     }
 }
 
