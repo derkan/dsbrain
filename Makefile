@@ -1,4 +1,4 @@
-.PHONY: build build-debug build-release bundle bundle-debug bundle-release run run-release release clean xcode resolve format lint icons run-xcode test help
+.PHONY: build build-debug build-release bundle bundle-debug bundle-release run run-release release clean xcode resolve format lint icons run-xcode test help ensure-not-running
 
 SWIFT := swift
 CONFIG ?= debug
@@ -10,6 +10,11 @@ PLIST_PATH := $(APP_BUNDLE)/Contents/Info.plist
 ICONS_DIR := $(APP_BUNDLE)/Contents/Resources
 VERSION ?= $(shell /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' DSBrain/Info.plist)
 RELEASE_ZIP = DSBrain-$(VERSION)-macos-arm64.zip
+# `make run RELAUNCH=1` quits a running instance instead of refusing to launch.
+APP_PROCESS := DSBrain
+RELAUNCH ?= 0
+QUIT_TIMEOUT ?= 10
+RUN_TARGET ?= run
 
 build:
 	$(SWIFT) build -c release --product DSBrain
@@ -50,15 +55,71 @@ bundle-release: build-release
 bundle:
 	@$(MAKE) --no-print-directory bundle-$(CONFIG)
 
-run: bundle-debug
+# Debug build + launch (RELAUNCH=1 quits a running instance first)
+run:
+	@$(MAKE) --no-print-directory ensure-not-running RUN_TARGET=run
+	@$(MAKE) --no-print-directory bundle-debug
 	@echo ""
 	@echo "Launching DSBrain..."
 	@open $(APP_BUNDLE)
 
-run-release: bundle-release
+# Release build + launch (RELAUNCH=1 quits a running instance first)
+run-release:
+	@$(MAKE) --no-print-directory ensure-not-running RUN_TARGET=run-release
+	@$(MAKE) --no-print-directory bundle-release
 	@echo ""
 	@echo "Launching DSBrain (release)..."
 	@open $(APP_BUNDLE)
+
+# Refuse to build over a running instance (RELAUNCH=1 quits it first)
+ensure-not-running:
+	@pids="$$(pgrep -x $(APP_PROCESS) 2>/dev/null || true)"; \
+	[ -n "$$pids" ] || exit 0; \
+	echo "$(APP_PROCESS) is already running:"; \
+	for p in $$pids; do \
+		exe="$$(ps -o comm= -p $$p 2>/dev/null)"; \
+		plist="$${exe%/MacOS/*}/Info.plist"; \
+		ver=""; \
+		if [ -f "$$plist" ]; then \
+			ver="$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+				"$$plist" 2>/dev/null || true)"; \
+		fi; \
+		echo "  pid $$p  $${ver:+v$$ver  }$${exe:-<unknown path>}"; \
+	done; \
+	if [ "$(RELAUNCH)" != "1" ]; then \
+		echo ""; \
+		echo "macOS 'open' only activates that instance, so you would keep running the"; \
+		echo "old build — and bundling would delete $(APP_BUNDLE) out from under it."; \
+		echo ""; \
+		echo "Quit it from the status item, then re-run, or relaunch automatically:"; \
+		echo "  make $(RUN_TARGET) RELAUNCH=1"; \
+		exit 1; \
+	fi; \
+	echo "Quitting it (RELAUNCH=1)..."; \
+	osascript -e 'quit app "$(APP_PROCESS)"' >/dev/null 2>&1 || true; \
+	i=0; \
+	while pgrep -x $(APP_PROCESS) >/dev/null 2>&1 && [ $$i -lt $(QUIT_TIMEOUT) ]; do \
+		sleep 1; i=$$((i + 1)); \
+	done; \
+	if pgrep -x $(APP_PROCESS) >/dev/null 2>&1; then \
+		echo "Graceful quit unfinished after $(QUIT_TIMEOUT)s — sending SIGTERM."; \
+		echo "Note: SIGTERM skips the app's quit path, so fan rules are not reset."; \
+		pkill -x $(APP_PROCESS) 2>/dev/null || true; \
+		i=0; \
+		while pgrep -x $(APP_PROCESS) >/dev/null 2>&1 && [ $$i -lt 3 ]; do \
+			sleep 1; i=$$((i + 1)); \
+		done; \
+	fi; \
+	if pgrep -x $(APP_PROCESS) >/dev/null 2>&1; then \
+		echo "Still running — sending SIGKILL."; \
+		pkill -9 -x $(APP_PROCESS) 2>/dev/null || true; \
+		sleep 1; \
+	fi; \
+	if pgrep -x $(APP_PROCESS) >/dev/null 2>&1; then \
+		echo "Could not stop $(APP_PROCESS). Quit it manually, then re-run."; \
+		exit 1; \
+	fi; \
+	echo "$(APP_PROCESS) quit."
 
 # Release zip: DSBrain-<version>-macos-arm64.zip (VERSION from Info.plist or override)
 release: bundle-release
@@ -128,5 +189,9 @@ help:
 	} \
 	/^[a-zA-Z_-]+:/ { \
 		gsub(/:.*$$/, "", $$1); \
-		printf "  %-16s %s\n", $$1, desc \
-	}' Makefile
+		if (desc == "") printf "  %s\n", $$1; \
+		else printf "  %-18s %s\n", $$1, desc; \
+		desc = ""; \
+		next \
+	} \
+	{ desc = "" }' Makefile

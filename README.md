@@ -89,6 +89,10 @@ make run          # debug build + launch
 make run-release  # release build + launch
 ```
 
+Both refuse to run while DSBrain is already running — macOS `open` would just
+activate the old instance. Quit it from the status item, or add `RELAUNCH=1`
+(`make run-release RELAUNCH=1`) to quit it automatically first.
+
 1. Click the status item → **Preferences…**
 2. Set `launch_command` (`ds4-server` on PATH, or an absolute path) and flags; include `--host` / `--port`
 3. **Save & Restart**
@@ -98,7 +102,7 @@ make run-release  # release build + launch
 ```
 make build / build-debug
 make bundle / bundle-debug / bundle-release
-make run / run-release
+make run / run-release  # add RELAUNCH=1 to quit a running instance first
 make release          # release .app + DSBrain-<ver>-macos-arm64.zip
 make test
 make clean
