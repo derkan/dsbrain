@@ -41,7 +41,7 @@ struct PopoverView: View {
 
             Divider()
 
-            LogView(lines: serverManager.recentLogs)
+            LogView(lines: serverManager.recentLogs, logFileURL: serverManager.logFileURL)
 
             Divider()
 

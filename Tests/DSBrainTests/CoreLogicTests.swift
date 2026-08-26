@@ -439,3 +439,70 @@ final class ProjectEntryTests: XCTestCase {
         XCTAssertEqual((path as NSString).lastPathComponent, "tmp")
     }
 }
+
+final class ServerLogFileTests: XCTestCase {
+    private var logDir: URL!
+
+    override func setUpWithError() throws {
+        logDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dsbrain-logs-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: logDir, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: logDir)
+    }
+
+    private func touch(_ name: String) throws {
+        try "line\n".write(
+            to: logDir.appendingPathComponent(name), atomically: true, encoding: .utf8)
+    }
+
+    private let date = Date(timeIntervalSince1970: 1_754_308_612)  // 2025-08-04 local
+
+    private var todayName: String {
+        FileLogger.logFileName(for: date)
+    }
+
+    func testFileNameUsesDayStamp() {
+        XCTAssertTrue(todayName.hasSuffix("-server.log"))
+        XCTAssertEqual(todayName.count, "yyyy-MM-dd-server.log".count)
+    }
+
+    func testResolvesTodayLogWhenPresent() throws {
+        try touch(todayName)
+        let resolved = ServerLogFile.resolve(tailedPath: nil, logDir: logDir, date: date)
+        XCTAssertEqual(resolved?.lastPathComponent, todayName)
+    }
+
+    func testTailedPathWins() throws {
+        try touch(todayName)
+        let external = logDir.appendingPathComponent("external.log")
+        try "x\n".write(to: external, atomically: true, encoding: .utf8)
+        let resolved = ServerLogFile.resolve(
+            tailedPath: external.path, logDir: logDir, date: date)
+        XCTAssertEqual(resolved?.path, external.path)
+    }
+
+    func testTailedPathExpandsTilde() {
+        let resolved = ServerLogFile.resolve(
+            tailedPath: "~/definitely-missing-\(UUID().uuidString).log",
+            logDir: logDir,
+            date: date
+        )
+        // Missing tailed file falls through rather than returning an unopenable URL.
+        XCTAssertNil(resolved)
+    }
+
+    func testFallsBackToNewestServerLog() throws {
+        try touch("2025-08-01-server.log")
+        try touch("2025-08-02-server.log")
+        try touch("fan-rules.log")
+        let resolved = ServerLogFile.resolve(tailedPath: nil, logDir: logDir, date: date)
+        XCTAssertEqual(resolved?.lastPathComponent, "2025-08-02-server.log")
+    }
+
+    func testNilWhenNoLogsExist() {
+        XCTAssertNil(ServerLogFile.resolve(tailedPath: nil, logDir: logDir, date: date))
+    }
+}

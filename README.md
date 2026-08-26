@@ -60,7 +60,8 @@ Fan monitoring, rules, and command preview:
 - Projects: pin folders and open with [Pi](https://github.com/badlogic/pi-mono), [OMP](https://github.com/can1357/oh-my-pi) (`omp`), Codex CLI, Cursor, or DSH against the local OpenAI-compatible endpoint
 - Preferences for launch command, tray toggles, memory watchdog, fan rules, terminal app
 - Optional host-RAM watchdog that restarts the owned server when usage crosses a threshold
-- Daily rotated logs under `~/Library/Application Support/DSBrain/`
+- Daily rotated logs under `~/Library/Application Support/DSBrain/logs/<yyyy-MM-dd>-server.log`;
+  the Server Log header has an **Open Log** link that opens the current file in your default `.log` app
 
 ## Prerequisites
 

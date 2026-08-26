@@ -29,6 +29,9 @@ final class ServerManager: ObservableObject {
     @Published private(set) var promptCacheHit: PromptCacheHitInfo?
     @Published private(set) var contextFill: ContextFillInfo?
 
+    /// Log file being tailed for an adopted server (nil when DSBrain owns the process).
+    @Published private(set) var tailedLogPath: String?
+
     private var process: Process?
     private var adoptedPID: pid_t?
     private var stdoutPipe: Pipe?
@@ -52,6 +55,11 @@ final class ServerManager: ObservableObject {
     private var isStarting = false
 
     private init() {}
+
+    /// File backing the Server Log pane, for "Open Log" in the popover.
+    var logFileURL: URL? {
+        ServerLogFile.resolve(tailedPath: tailedLogPath, logDir: ConfigManager.shared.logDir)
+    }
 
     func start(config: AppConfig) {
         guard !isRunning, !isStarting else { return }
@@ -238,6 +246,7 @@ final class ServerManager: ObservableObject {
     }
 
     private func startAdoptedLogTail(path: String) {
+        tailedLogPath = path
         adoptedLogTailer.start(path: path) { [weak self] line in
             DispatchQueue.main.async {
                 self?.ingestLogLine(line, fromFile: true)
@@ -267,6 +276,7 @@ final class ServerManager: ObservableObject {
         adoptedMonitorTimer?.invalidate()
         adoptedMonitorTimer = nil
         adoptedLogTailer.stop()
+        tailedLogPath = nil
     }
 
     private func launchOwnedProcess(config: AppConfig, command: String, workingDirectory: String) {
