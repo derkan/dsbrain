@@ -30,11 +30,19 @@ final class FileLogger {
     }
 
     func todayLogPath() -> URL {
+        Self.todayLogPath(in: logDir)
+    }
+
+    /// `yyyy-MM-dd-server.log` in the local time zone — one file per day.
+    static func logFileName(for date: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.timeZone = .current
-        let fileName = "\(formatter.string(from: Date()))-server.log"
-        return logDir.appendingPathComponent(fileName)
+        return "\(formatter.string(from: date))-server.log"
+    }
+
+    static func todayLogPath(in logDir: URL, date: Date = Date()) -> URL {
+        logDir.appendingPathComponent(logFileName(for: date))
     }
 
     private func createDirectoryIfNeeded() {

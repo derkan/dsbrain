@@ -4,6 +4,8 @@ import AppKit
 struct LogView: View {
     let lines: [String]
     var title: String = "Server Log"
+    /// On-disk log behind this pane; the header offers to open it when present.
+    var logFileURL: URL? = nil
     @State private var isExpanded = false
 
     private var logText: String {
@@ -14,7 +16,8 @@ struct LogView: View {
         AccordionSection(
             title: title,
             badge: lines.isEmpty ? nil : "\(lines.count)",
-            isExpanded: $isExpanded
+            isExpanded: $isExpanded,
+            trailing: { openLogFileButton }
         ) {
             SelectableLogTextView(text: logText, isVisible: isExpanded)
                 .padding(.horizontal, 4)
@@ -23,6 +26,18 @@ struct LogView: View {
                 .background(Color(nsColor: .textBackgroundColor))
         }
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    @ViewBuilder
+    private var openLogFileButton: some View {
+        if let logFileURL {
+            Button("Open Log") {
+                NSWorkspace.shared.open(logFileURL)
+            }
+            .buttonStyle(.link)
+            .font(.caption2)
+            .help("Open \(logFileURL.path) in the default .log application")
+        }
     }
 }
 
